@@ -1,0 +1,39 @@
+name: PWA
+
+on:
+  pull_request:
+    paths:
+      - "pwa/**"
+      - ".github/workflows/pwa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pwa-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pwa
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pwa/package-lock.json
+
+      - run: npm ci
+
+      # Dev-only advisories should not block a pull request, but a vulnerable
+      # production dependency must. Matches the deploy workflow's gate.
+      - run: npm audit --omit=dev --audit-level=high
+
+      - run: npm test
+      - run: npm run build
